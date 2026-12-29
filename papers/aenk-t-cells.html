@@ -42,7 +42,7 @@ h2:focus,h1:focus{outline:none}
 .btn[disabled]{background:#dfe0ea;border-color:#dfe0ea;color:#6a6580;cursor:default}
 .opt{background:#fff;border:2px solid var(--ink);border-radius:8px;padding:11px 16px;font-weight:600;min-height:48px;text-align:left}
 .opt:hover:not([disabled]){background:#e9ecfb}
-.opt[aria-pressed=true]{background:var(--ink);color:#fff}
+.opt[aria-pressed=true],.opt[aria-pressed=true]:hover{background:var(--ink);color:#fff}
 .opt[disabled]{cursor:default;border-color:#a7a4b8;color:#4d4766}
 .opt.right{background:#d5f0e6;border-color:var(--good);color:var(--ink)}
 .opt.wrong{background:#fbdce0;border-color:var(--bad);color:var(--ink)}
@@ -115,6 +115,12 @@ td{min-width:130px}
 .selfdraw{stroke-dasharray:1 1;animation:sd 1.6s ease-out both}
 @keyframes sd{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @media(max-width:820px){.fb.wa{grid-template-columns:1fr;gap:14px}}
+.mtx{display:grid;grid-template-columns:minmax(66px,auto) repeat(3,1fr);gap:8px}
+.mh{font-weight:700;font-size:.95rem;display:flex;align-items:center;line-height:1.25}
+.well9{min-height:66px;display:grid;place-items:center;text-align:center;font-size:.95rem;font-weight:500}
+.well9.done{background:#d5f0e6;border-color:var(--good);font-weight:700}
+.anim2{margin-top:10px}
+.pred output{font-weight:800}
 /* tables */
 table{border-collapse:collapse;width:100%;background:#fff;font-size:1rem}
 th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -161,7 +167,7 @@ details p{margin-top:10px}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 @media(max-width:820px){.book{grid-template-columns:1fr;gap:28px}.book nav{position:static}.two,.duo2{grid-template-columns:1fr}.duo2 svg{max-width:210px;margin:auto}.steps{grid-template-columns:1fr 1fr}
 .hero,.tox{grid-template-columns:1fr}.assays{grid-template-columns:1fr}.top>div{flex-wrap:wrap;gap:8px 16px;padding:10px 16px}.top nav{order:3;width:100%}.wells{width:100%;justify-content:space-between;gap:4px}main{padding:28px 16px 72px}.stage{padding:16px}.who{grid-template-columns:90px 1fr;gap:14px}.who svg{width:90px}}
-@media(max-width:560px){.top>div{gap:2px 12px}.top a,.top .link{font-size:.95rem}.top .row{gap:12px;flex-wrap:nowrap}.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:10px}.genes{grid-template-columns:1fr 1fr;gap:8px}.gene{padding:11px}.draw text{font-size:23px!important}}
+@media(max-width:560px){.mtx{gap:5px;grid-template-columns:minmax(52px,auto) repeat(3,1fr)}.mh{font-size:.78rem}.well9{min-height:58px;font-size:.78rem;padding:6px}.top>div{gap:2px 12px}.top a,.top .link{font-size:.95rem}.top .row{gap:12px;flex-wrap:nowrap}.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:10px}.genes{grid-template-columns:1fr 1fr;gap:8px}.gene{padding:11px}.draw text{font-size:23px!important}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{.top,.btn{display:none}}
 
@@ -172,6 +178,148 @@ details p{margin-top:10px}
 <main></main>
 <dialog id="gloss" aria-label="Glossary"><div class="row" style="justify-content:space-between"><h2>Glossary</h2><button type="button" class="opt" data-close>Close</button></div><dl></dl></dialog>
 <script>
+"use strict";
+const $=(s,r=document)=>r.querySelector(s);
+const el=(h)=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstElementChild};
+let KEY='jc',best={},read={};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(best))}catch(e){}};
+const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0')).join('');
+const medium=t=>t<.5?mix('#ee7c98','#f2a36b',t*2):mix('#f2a36b','#f1d35e',(t-.5)*2);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const T=(id,txt)=>`<button type="button" class="term" data-term="${id}">${txt}</button>`;
+
+
+const dlg=$('#gloss');
+function bootGloss(){
+$('dl',dlg).innerHTML=Object.entries(GLOSS).sort((x,y)=>x[1][0].localeCompare(y[1][0])).map(([k,[a,b]])=>`<dt id="g-${k}">${a}</dt><dd>${b}</dd>`).join('');
+}
+function openG(id){dlg.querySelectorAll('.hit').forEach(n=>n.classList.remove('hit'));dlg.showModal();if(id){const n=$('#g-'+id);n.classList.add('hit');n.scrollIntoView({block:'center'})}else dlg.scrollTop=0}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-term]');if(t)openG(t.dataset.term);if(e.target.closest('[data-gloss]'))openG();if(e.target===dlg||e.target.closest('[data-close]'))dlg.close()});
+
+
+/* ---------- cell drawing ---------- */
+const actShape=(c='#1f4fc4')=>`<path d="M0 0V-20M0-20L-8-31M0-20L8-31" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+const inhShape=(c='#8a1f63')=>`<path d="M0 0V-24M-11-26H11" stroke="${c}" stroke-width="5.5" fill="none" stroke-linecap="round"/>`;
+const tcrShape=`<path d="M-4 0V-26M4 0V-26" stroke="#221a3a" stroke-width="4.5" stroke-linecap="round"/>`;
+function cellSVG({act=0,inh=0,tcr=3,r=92,blob=0,size=320,label='T cell'}){
+ const N=18,order=[0,11,5,16,8,2,13,6,17,10,3,14,1,12,7,15,4,9];
+ const slots=Array(N).fill(null);let k=0;
+ for(let i=0;i<tcr;i++)slots[order[k++]]='t';
+ for(let i=0;i<Math.round(act*8);i++)if(k<N)slots[order[k++]]='a';
+ let j=N-1;for(let i=0;i<Math.round(inh*9);i++)if(slots[order[j]]===null)slots[order[j--]]='i';
+ const g=slots.map((s,i)=>s?`<g transform="rotate(${i*360/N}) translate(0 ${-r+2})">${s==='a'?actShape():s==='i'?inhShape():tcrShape}</g>`:'').join('');
+ const c=size/2;
+ return `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="${label}"><g transform="translate(${c} ${c})">${g}<circle r="${r}" fill="#fff" fill-opacity=".82" stroke="#221a3a" stroke-width="3"/><ellipse cx="${-r*.08}" cy="${r*.06}" rx="${r*.62}" ry="${r*.58}" fill="${mix('#6656ac','#8f8798',blob)}"/><ellipse cx="${-r*.24}" cy="${-r*.1}" rx="${r*.17}" ry="${r*.13}" fill="#fff" fill-opacity=".28"/></g></svg>`}
+const LEG=`<div class="legend"><span><svg width="18" height="22" viewBox="-10 -33 20 35">${actShape()}</svg>Activating NK receptor</span><span><svg width="20" height="22" viewBox="-14 -31 28 33">${inhShape()}</svg>Inhibitory NK receptor</span><span><svg width="14" height="22" viewBox="-8 -30 16 32">${tcrShape}</svg>T cell receptor</span></div>`;
+
+
+/* ---------- shell ---------- */
+const main=$('main');
+const LEVELS=[];
+const wells=$('.wells');
+function drawWells(cur){wells.innerHTML='';LEVELS.forEach((L,i)=>{const li=document.createElement('li');const b=el(`<button type="button" class="well" aria-label="Level ${i+1}, ${L.title}${best[i]!=null?', best score '+best[i]+' percent':', not played'}" title="${L.title}" style="--f:${best[i]!=null?Math.max(12,best[i]):0}%">${i+1}</button>`);if(i===cur)b.setAttribute('aria-current','step');b.onclick=()=>go(i);li.append(b);wells.append(li)})}
+function focusH(){const h=$('h1,h2',main);h.tabIndex=-1;window.scrollTo(0,0);h.focus({preventScroll:true})}
+function go(i){if(i<0)return home();if(i>=LEVELS.length)return discuss();
+ const L=LEVELS[i];drawWells(i);
+ main.innerHTML=`<div class="intro"><h2>${L.title}</h2>${L.brief}</div>${preHTML(i)}<div id="play"></div><div id="after" aria-live="polite"></div>`;
+ main.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>background(b.dataset.bg,i));
+ L.play($('#play'),score=>{score=Math.round(score);best[i]=Math.max(best[i]||0,score);save();drawWells(i);
+  const a=$('#after');a.innerHTML=`<section class="debrief"><p><span class="score">${score}%</span></p><h3>What the paper says</h3>${L.debrief}<div class="row"><button type="button" class="btn" id="nx">${i+1<LEVELS.length?'Next: '+LEVELS[i+1].title:'Go to the discussion'}</button><button type="button" class="link" id="ag">Play this level again</button></div></section>`;
+  $('#nx').onclick=()=>go(i+1);$('#ag').onclick=()=>go(i);a.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
+ focusH()}
+
+function home(){drawWells(-1);
+ const next=LEVELS.findIndex((_,i)=>best[i]==null);
+ main.innerHTML=`<div class="hero"><div class="txt"><h1>${META.h1}</h1><p class="lede">${META.lede}</p><div class="row"><button type="button" class="btn" id="b0">Start with the background</button><button type="button" class="opt" id="st">${next===0?'Go straight to level 1':next<0?'Go to the discussion':'Continue at level '+(next+1)}</button></div><p class="small">${META.timing}</p></div><div class="stage" id="hs"></div></div>
+ <div class="debrief"><h3>The paper</h3><p>${META.paper}</p><p class="small">${META.credits}</p></div>`;
+ META.hero($('#hs'));
+ $('#b0').onclick=()=>background((BG.find(b=>!read[b.id])||BG[0]).id);$('#st').onclick=()=>next<0?discuss():go(next);
+ focusH()}
+
+/* ---------- generic case runner ---------- */
+function cases(root,list,view,opts,done){let i=0,ok=0;
+ const step=()=>{const c=list[i];root.innerHTML=`<div class="stage ${view.plain?'plain':''}"><p class="count">${view.word} ${i+1} of ${list.length}</p><div class="v"></div><div class="row o"></div><div class="f" aria-live="polite"></div></div>`;
+  view.draw($('.v',root),c,false);const o=$('.o',root);
+  (c.opts||opts).forEach((t,k)=>{const b=el(`<button type="button" class="opt">${t}</button>`);b.onclick=()=>{
+   const right=k===c.a;ok+=right;o.querySelectorAll('button').forEach((x,m)=>{x.disabled=true;if(m===c.a)x.classList.add('right');else if(m===k)x.classList.add('wrong')});
+   view.draw($('.v',root),c,true);
+   $('.f',root).innerHTML=`<div class="fb ${view.an?'wa':''}">${view.an?'<div class="ab"></div>':''}<div><strong>${right?'Correct':'Not this time'}</strong><p>${c.why}</p><button type="button" class="btn">${i+1<list.length?'Next '+view.word.toLowerCase():'See the debrief'}</button></div></div>`;if(view.an){animate($('.ab',root),view.an[i]);$('.f',root).scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})}
+   const nb=$('.f .btn',root);nb.focus({preventScroll:true});nb.onclick=()=>{if(++i<list.length){step();$('.o button',root).focus({preventScroll:true})}else{nb.remove();done(ok/list.length)}}};o.append(b)})};
+ step()}
+
+
+/* ---------- small animations ---------- */
+const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1),S_=(t,a,b)=>{const x=seg(t,a,b);return x*x*(3-2*x)},lp=(a,b,x)=>a+(b-a)*x;
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* scene: {f(t) returns svg markup, cap:[[start,text]], d: ms, vb} */
+function animate(box,sc,cls=''){const cap=sc.cap||[];
+ box.innerHTML=`<div class="anim ${cls}"><svg viewBox="${sc.vb||'0 0 360 200'}" role="img" aria-label="${cap.map(c=>c[1]).join(' ')}"></svg>${cap.length?`<div class="capr"><p class="cap" aria-hidden="true"></p><button type="button" class="link rp">Replay</button></div>`:''}</div>`;
+ const svg=$('svg',box),cp=$('.cap',box);let raf=0,last=-1;
+ const show=t=>{t=Math.max(t,.0001);svg.innerHTML=sc.f(t);if(cp){let k=0;cap.forEach((c,i)=>{if(t>=c[0])k=i});if(k!==last){last=k;cp.textContent=cap[k][1]}}};
+ const play=()=>{cancelAnimationFrame(raf);const t0=performance.now(),D=sc.d||4500;const tick=n=>{if(!svg.isConnected)return;const t=clamp((n-t0)/D,0,1);show(t);if(t<1)raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)};
+ const rp=$('.rp',box);if(rp)rp.onclick=play;
+ if(calm())show(1);else{show(0);play()}}
+/* drawing parts */
+const tx=(x,y,s,o={})=>`<text x="${x}" y="${y}" text-anchor="${o.a||'middle'}" font-size="${o.s||15}" font-weight="${o.w||700}" opacity="${o.o==null?1:o.o}" ${o.c?`style="fill:${o.c}"`:''}>${s}</text>`;
+const BL='#1f4fc4',PL='#8a1f63',INK='#221a3a',GO='#0b6b58',GD='#d99a00';
+function Cl(x,y,r,o={}){const k=r/92*(r<28?1.4:1),put=(an,sh,g)=>g>.02?`<g transform="rotate(${an}) translate(0 ${-r+2}) scale(${k*1.35*g})">${sh}</g>`:'';
+ const n=(arr,sh,v,m)=>arr.slice(0,m).map((an,i)=>put(an,sh,clamp(v*m-i,0,1))).join('');
+ return `<g transform="translate(${x} ${y})" opacity="${o.op==null?1:o.op}">${n([0,125,235],tcrShape.replace('#221a3a" stroke-width="4.5',(o.tc||INK)+'" stroke-width="7'),1,o.t==null?3:o.t)}${n([60,95,300,180],actShape(),o.a||0,4)}${n([30,150,270,205,330],inhShape(),o.i||0,o.ni||5)}<circle r="${r}" fill="${o.f||'#fff'}" stroke="${INK}" stroke-width="2.5"/><circle r="${r*.56}" fill="${o.n||'#6656ac'}"/>${o.lock?`<g transform="scale(${r/40})" opacity="${o.lock}"><rect x="-9" y="-3" width="18" height="14" rx="2" fill="#f1d35e"/><path d="M-6 -3V-8A6 6 0 0 1 6 -8V-3" fill="none" stroke="#f1d35e" stroke-width="3.5"/></g>`:''}${o.l?tx(0,r+18,o.l,{s:14}):''}</g>`}
+function Tu(x,y,r,dead=0,l=''){return `<g transform="translate(${x} ${y})"><g opacity="${1-dead*.75}" transform="scale(${1-dead*.12})"><path d="M${-r} 0C${-r} ${-r*.8} ${-r*.5} ${-r*1.05} ${r*.1} ${-r}S${r*1.05} ${-r*.5} ${r} ${r*.1} ${r*.4} ${r*1.05} ${-r*.2} ${r*.98} ${-r} ${r*.7} ${-r} 0Z" fill="#cdb7a4" stroke="${INK}" stroke-width="2.5" ${dead>.3?'stroke-dasharray="3 9" stroke-linecap="round"':''}/><circle r="${r*.48}" fill="#7a5a48"/></g>${l?tx(0,r+19,l,{s:14}):''}</g>`}
+const dots=(t,a,b,x1,y1,x2,y2,n=6,c=INK,r=4,sp=14)=>[...Array(n)].map((_,i)=>{const s=seg(t,a+(b-a)*.5*i/n,a+(b-a)*(.5+.5*i/n));return s>0&&s<1?`<circle cx="${lp(x1,x2,s)}" cy="${lp(y1,y2,s)+((i*7)%5-2)*sp/4}" r="${r}" fill="${c}"/>`:''}).join('');
+const Ab=(x,y,rot=0,o=1,s=1)=>`<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})" opacity="${o}"><path d="M0 22V2M0 2L-12 -12M0 2L12 -12" stroke="${INK}" stroke-width="11" stroke-linecap="round" fill="none"/><path d="M0 22V2M0 2L-12 -12M0 2L12 -12" stroke="#f1c22e" stroke-width="6.5" stroke-linecap="round" fill="none"/></g>`;
+const Xx=(x,y,s,o=1)=>`<path d="M${x-s} ${y-s}L${x+s} ${y+s}M${x+s} ${y-s}L${x-s} ${y+s}" stroke="#a8263c" stroke-width="6" stroke-linecap="round" opacity="${o}"/>`;
+const bar=(x1,x2,y,c,dir,w=6)=>`<path d="M${x1} ${y}H${x2}M${x2} ${y-10}V${y+10}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+const ink=(d,c,p,o='')=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" pathLength="1" stroke-dasharray="${p} 2" ${o}/>`;
+
+
+/* shared scene parts */
+const man=(x,y,s,c)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="${c}"><circle cy="-15" r="7"/><path d="M-10 14V2A10 9 0 0 1 10 2V14Z"/></g>`;
+const ask=(x,y,t,a=.55)=>tx(x,y,'?',{s:46,o:S_(t,a,a+.2),c:'#a8263c'});
+const virus=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})" stroke="${GO}" stroke-width="3" fill="${GO}">${[0,45,90,135].map(a=>`<path d="M0 -13V13" transform="rotate(${a})"/>`).join('')}<circle r="8"/></g>`;
+const axis=`<path d="M46 20V158H336" fill="none" stroke="${INK}" stroke-width="2.5"/>`;
+/* ---------- background chapters ---------- */
+const D=(d,t)=>`<a href="https://doi.org/${d}">${t}</a>`;
+const lvl=(n)=>n==null?'<td>varies</td>':`<td><span class="dots" role="img" aria-label="${['none','low','medium','high'][n]}">${[1,2,3].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}</span> ${['None','Low','Medium','High'][n]}</td>`;
+const toggles=(box,names,on,cb)=>{box.innerHTML='';names.forEach((n,i)=>{const b=el(`<button type="button" class="opt tg" aria-pressed="${!!on[i]}">${n}</button>`);b.onclick=()=>{on[i]=!on[i];b.setAttribute('aria-pressed',on[i]);cb()};box.append(b)});cb()};
+const picks=(box,names,cb,start=0)=>{names.forEach((n,i)=>{const b=el(`<button type="button" class="opt" aria-pressed="${i===start}">${n}</button>`);b.onclick=()=>{box.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));cb(i)};box.append(b)});cb(start)};
+
+function background(id,from){const i=Math.max(0,BG.findIndex(b=>b.id===id)),B=BG[i];drawWells(-1);
+ main.innerHTML=`<div class="book"><nav aria-label="Background chapters"><h3>Background</h3><ol>${BG.map((b,k)=>`<li><button type="button" class="chap" data-k="${k}" ${k===i?'aria-current="page"':''}>${b.t}${read[b.id]?'<span class="vh"> (done)</span><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M2 7l4 5 8-10" fill="none" stroke="#0b6b58" stroke-width="3"/></svg>':''}</button></li>`).join('')}</ol></nav><article>${from!=null?`<button type="button" class="link" id="bk">Back to level ${from+1}: ${LEVELS[from].title}</button>`:''}<h2>${B.t}</h2>${B.lead}<div id="bp"></div><div class="prose">${B.more}</div><div class="why"><h3>Why it matters for this paper</h3><p>${B.why}</p></div><div id="bq"><h3>Check yourself</h3><p style="margin:6px 0 12px">${B.q[0]}</p><div class="stack o"></div><div class="f" aria-live="polite"></div></div><p class="small">Sources: ${B.src}.</p><div class="row"><button type="button" class="btn" id="bn">${from!=null?'Back to level '+(from+1):i<BG.length-1?'Next: '+BG[i+1].t:'Start level 1'}</button></div></article></div>`;
+ B.play($('#bp'));main.querySelectorAll('.chap').forEach(b=>b.onclick=()=>background(BG[b.dataset.k].id,from));
+ B.q[1].forEach((t,k)=>{const b=el(`<button type="button" class="opt">${t}</button>`);b.onclick=()=>{$('#bq .o').querySelectorAll('button').forEach((x,m)=>{x.disabled=true;if(m===B.q[2])x.classList.add('right');else if(m===k)x.classList.add('wrong')});$('#bq .f').innerHTML=`<div class="fb out"><strong>${k===B.q[2]?'Correct':'Not this time'}</strong><p>${B.q[3]}</p></div>`;read[B.id]=1;try{localStorage.setItem(KEY+'-bg',JSON.stringify(read))}catch(e){}};$('#bq .o').append(b)});
+ if(from!=null)$('#bk').onclick=()=>go(from);
+ $('#bn').onclick=()=>{read[B.id]=1;try{localStorage.setItem(KEY+'-bg',JSON.stringify(read))}catch(e){}from!=null?go(from):i<BG.length-1?background(BG[i+1].id):go(0)};
+ focusH()}
+
+const preHTML=i=>`<section class="pre"><h3>Before you play</h3>${PRE[i][1]}<p class="row">Read more: ${PRE[i][0].map(id=>`<button type="button" class="link" data-bg="${id}">${BG.find(b=>b.id===id).t}</button>`).join('')}</p></section>`;
+
+
+function discuss(){drawWells(-1);const n=Object.keys(best).length,av=n?Math.round(Object.values(best).reduce((a,b)=>a+b)/LEVELS.length):0;
+ main.innerHTML=`<div class="intro"><h2>Bring it to journal club</h2><p>${n===LEVELS.length?`You finished all ${LEVELS.length} levels with ${av}% overall.`:`You have played ${n} of ${LEVELS.length} levels.`} These questions came out of reading the paper closely. Open one for the points to raise.</p></div><div class="stack">${DQ.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div><div class="row" style="margin-top:20px"><button type="button" class="btn" id="cp">Copy the questions</button><span id="cm" aria-live="polite"></span></div>
+ <section class="debrief">${META.takeaways}<h3>${META.srcHead}</h3><p class="small">${META.sources}</p></section>`;
+ $('#cp').onclick=async()=>{const t=DQ.map(([q,a],i)=>`${i+1}. ${q}\n${a}`).join('\n\n');try{await navigator.clipboard.writeText(t);$('#cm').textContent='Copied'}catch(e){$('#cm').textContent='Copying is blocked here. Open the questions and select the text.'}};focusH()}
+
+function boot(){KEY=META.key;try{best=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+ try{read=JSON.parse(localStorage.getItem(KEY+'-bg'))||{}}catch(e){}
+ bootGloss();$('#disc').onclick=discuss;$('#bgl').onclick=()=>background(BG[0].id);home()}
+const META={key:'jc-aenkt-v1',
+ h1:'When a T cell starts wearing NK receptors',
+ lede:'A CD8 T cell that keeps meeting its antigen picks up receptors from natural killer cells. The early ones make it a better killer. The late ones shut it down. Read the background, then play seven levels to see how, and when a drug might step in.',
+ timing:'About 15 minutes of background in six short chapters, then 25 minutes of play. Your progress is saved in this browser.',
+ paper:'Kuramitsu S, Ohno M, Fujita M. Antigen-experienced NK-T cells: integrating new insights and exploring therapeutic potential in cancer immunotherapy. <i>Frontiers in Immunology</i> 2026;17:1877232. <a href="https://doi.org/10.3389/fimmu.2026.1877232">Read it at the journal</a>. It is a narrative review, so it gathers other groups\u2019 data and proposes a framework. It reports no new experiments.',
+ credits:'The article is open access under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>. Drawings here are new and simplified. Levels 2, 3 and 4 adapt Figures 1, 3 and 4. This is a teaching game, not clinical guidance.',
+ srcHead:'Sources beyond the review',
+ hero(s){s.innerHTML=`<div id="hc"></div><label class="sl" for="hr">How long has it been stimulated?</label><input type="range" id="hr" min="0" max="100" value="22"><p id="ht" aria-live="polite" style="min-height:3.2em"></p>${LEG}`;
+  const r=$('#hr',s),up=()=>{const t=r.value/100;
+   const act=t<.24?t/.24:Math.max(.12,1-(t-.24)*1.35),inh=1/(1+Math.exp(-(t-.55)*10));
+   $('#hc',s).innerHTML=cellSVG({act:act*.9,inh:t<.12?0:inh*.95,blob:t*.8,label:'A T cell with '+Math.round(act*7)+' activating and '+Math.round(inh*9)+' inhibitory receptors'});
+   s.style.background=medium(t);
+   $('#ht',s).textContent=t<.08?'Fresh from first contact. It relies on its T cell receptor.':t<.42?'NKG2C is up. This is the effector AENK-T state, and it kills well.':t<.68?'NKG2C is fading while NKG2A and CD161 climb.':'Inhibitory receptors dominate. This is the exhausted AENK-T state.'};
+  r.oninput=up;up()},
+ takeaways:`<h3>Five things to remember</h3><ul><li>AENK-T cells are ordinary CD8 T cells that gained NK receptors through long antigen exposure.</li><li>They branch from the exhaustion pathway at the intermediate stage.</li><li>Activating receptors come first, and inhibitory ones follow. NKG2C and NKG2A share the ligand HLA-E.</li><li>STAT5, Zeb2 and loss of BCL11B support the effector state. TOX with LAG-3, and SOX4 with ID3, push toward exhaustion.</li><li>Blocking NKG2A may work only in a window, which is a prediction that still needs a prospective test.</li></ul>`,
+ sources:`Trial and study details were checked against PubMed abstracts: <a href="https://doi.org/10.1136/jitc-2023-007340">Patel 2024</a>, <a href="https://doi.org/10.1200/JCO.22.00227">Herbst 2022</a>, <a href="https://doi.org/10.1158/2159-8290.CD-23-0436">Cascone 2023</a>, <a href="https://doi.org/10.1016/j.cell.2021.11.016">Good 2021</a>, <a href="https://doi.org/10.1016/j.xcrm.2025.102301">Aznar 2025</a>, <a href="https://doi.org/10.1038/s41590-022-01337-5">Daniel 2022</a> and <a href="https://doi.org/10.1126/sciimmunol.adi3487">Morgan 2024</a>. INTERLINK-1 is <a href="https://doi.org/10.1158/1078-0432.CCR-25-0073">Fayette 2025</a>. Each background chapter lists its own sources. The PACIFIC-9 timing is from <a href="https://www.sec.gov/Archives/edgar/data/0001598599/000162828026067408/exhibit991_261027.htm">Innate Pharma’s notice of 27 October 2026</a>.`};
+
 // toy model for level 4; shared by page and tuning script
 const TOX_EVENTS={
  antigen:{n:'Antigen everywhere',d:'Constant TCR signal raises T-bet and Zeb2, and TOX too.',tox:9,act:13},
@@ -187,7 +335,6 @@ const TOX_ACTIONS=[
  {id:'dko',n:'Delete ID3 and SOX4',d:'Slows inhibitory receptors for good. Use once.',once:true},
  {id:'bcl',n:'Remove BCL11B',d:'Opens NK genes, so activating receptors keep rising. Use once.',once:true},
  {id:'push',n:'Push more antigen',d:'More activating receptors today. More TOX as well.'}];
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function toxInit(){return{day:0,tox:24,act:20,inh:4,tumor:100,lag:0,loop:false,used:{},hist:[]}}
 function toxStep(s,a){
  const e=TOX_EVENTS[TOX_DAYS[s.day]];
@@ -206,16 +353,6 @@ function toxStep(s,a){
  if(s.lag>0)s.lag--;
  s.last=a;s.day++;s.hist.push({tox:s.tox,act:s.act,inh:s.inh,tumor:s.tumor});
  return s}
-
-"use strict";
-const $=(s,r=document)=>r.querySelector(s);
-const el=(h)=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstElementChild};
-const KEY='jc-aenkt-v1';
-let best={};try{best=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(best))}catch(e){}};
-const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0')).join('');
-const medium=t=>t<.5?mix('#ee7c98','#f2a36b',t*2):mix('#f2a36b','#f1d35e',(t-.5)*2);
-const T=(id,txt)=>`<button type="button" class="term" data-term="${id}">${txt}</button>`;
 
 /* ---------- glossary ---------- */
 const GLOSS={
@@ -250,86 +387,6 @@ const GLOSS={
  neo:['Neoadjuvant','Treatment given before surgery.'],
  orr:['ORR and PFS','Objective response rate, and progression-free survival.'],
  mpr:['Major pathological response (MPR)','Very little living tumor left in the resected tissue after pre-surgery treatment.']};
-const dlg=$('#gloss');
-$('dl',dlg).innerHTML=Object.entries(GLOSS).sort((x,y)=>x[1][0].localeCompare(y[1][0])).map(([k,[a,b]])=>`<dt id="g-${k}">${a}</dt><dd>${b}</dd>`).join('');
-function openG(id){dlg.querySelectorAll('.hit').forEach(n=>n.classList.remove('hit'));dlg.showModal();if(id){const n=$('#g-'+id);n.classList.add('hit');n.scrollIntoView({block:'center'})}else dlg.scrollTop=0}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-term]');if(t)openG(t.dataset.term);if(e.target.closest('[data-gloss]'))openG();if(e.target===dlg||e.target.closest('[data-close]'))dlg.close()});
-
-/* ---------- cell drawing ---------- */
-const actShape=(c='#1f4fc4')=>`<path d="M0 0V-20M0-20L-8-31M0-20L8-31" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
-const inhShape=(c='#8a1f63')=>`<path d="M0 0V-24M-11-26H11" stroke="${c}" stroke-width="5.5" fill="none" stroke-linecap="round"/>`;
-const tcrShape=`<path d="M-4 0V-26M4 0V-26" stroke="#221a3a" stroke-width="4.5" stroke-linecap="round"/>`;
-function cellSVG({act=0,inh=0,tcr=3,r=92,blob=0,size=320,label='T cell'}){
- const N=18,order=[0,11,5,16,8,2,13,6,17,10,3,14,1,12,7,15,4,9];
- const slots=Array(N).fill(null);let k=0;
- for(let i=0;i<tcr;i++)slots[order[k++]]='t';
- for(let i=0;i<Math.round(act*8);i++)if(k<N)slots[order[k++]]='a';
- let j=N-1;for(let i=0;i<Math.round(inh*9);i++)if(slots[order[j]]===null)slots[order[j--]]='i';
- const g=slots.map((s,i)=>s?`<g transform="rotate(${i*360/N}) translate(0 ${-r+2})">${s==='a'?actShape():s==='i'?inhShape():tcrShape}</g>`:'').join('');
- const c=size/2;
- return `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="${label}"><g transform="translate(${c} ${c})">${g}<circle r="${r}" fill="#fff" fill-opacity=".82" stroke="#221a3a" stroke-width="3"/><ellipse cx="${-r*.08}" cy="${r*.06}" rx="${r*.62}" ry="${r*.58}" fill="${mix('#6656ac','#8f8798',blob)}"/><ellipse cx="${-r*.24}" cy="${-r*.1}" rx="${r*.17}" ry="${r*.13}" fill="#fff" fill-opacity=".28"/></g></svg>`}
-const LEG=`<div class="legend"><span><svg width="18" height="22" viewBox="-10 -33 20 35">${actShape()}</svg>Activating NK receptor</span><span><svg width="20" height="22" viewBox="-14 -31 28 33">${inhShape()}</svg>Inhibitory NK receptor</span><span><svg width="14" height="22" viewBox="-8 -30 16 32">${tcrShape}</svg>T cell receptor</span></div>`;
-
-/* ---------- shell ---------- */
-const main=$('main');
-const LEVELS=[];
-const wells=$('.wells');
-function drawWells(cur){wells.innerHTML='';LEVELS.forEach((L,i)=>{const li=document.createElement('li');const b=el(`<button type="button" class="well" aria-label="Level ${i+1}, ${L.title}${best[i]!=null?', best score '+best[i]+' percent':', not played'}" title="${L.title}" style="--f:${best[i]!=null?Math.max(12,best[i]):0}%">${i+1}</button>`);if(i===cur)b.setAttribute('aria-current','step');b.onclick=()=>go(i);li.append(b);wells.append(li)})}
-function focusH(){const h=$('h1,h2',main);h.tabIndex=-1;window.scrollTo(0,0);h.focus({preventScroll:true})}
-function go(i){if(i<0)return home();if(i>=LEVELS.length)return discuss();
- const L=LEVELS[i];drawWells(i);
- main.innerHTML=`<div class="intro"><h2>${L.title}</h2>${L.brief}</div>${preHTML(i)}<div id="play"></div><div id="after" aria-live="polite"></div>`;
- main.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>background(b.dataset.bg,i));
- L.play($('#play'),score=>{score=Math.round(score);best[i]=Math.max(best[i]||0,score);save();drawWells(i);
-  const a=$('#after');a.innerHTML=`<section class="debrief"><p><span class="score">${score}%</span></p><h3>What the paper says</h3>${L.debrief}<div class="row"><button type="button" class="btn" id="nx">${i+1<LEVELS.length?'Next: '+LEVELS[i+1].title:'Go to the discussion'}</button><button type="button" class="link" id="ag">Play this level again</button></div></section>`;
-  $('#nx').onclick=()=>go(i+1);$('#ag').onclick=()=>go(i);a.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
- focusH()}
-function home(){drawWells(-1);
- const next=LEVELS.findIndex((_,i)=>best[i]==null);
- main.innerHTML=`<div class="hero"><div class="txt"><h1>When a T cell starts wearing NK receptors</h1><p class="lede">A CD8 T cell that keeps meeting its antigen picks up receptors from natural killer cells. The early ones make it a better killer. The late ones shut it down. Read the background, then play seven levels to see how, and when a drug might step in.</p><div class="row"><button type="button" class="btn" id="b0">Start with the background</button><button type="button" class="opt" id="st">${next===0?'Go straight to level 1':next<0?'Go to the discussion':'Continue at level '+(next+1)}</button></div><p class="small">About 15 minutes of background in six short chapters, then 25 minutes of play. Your progress is saved in this browser.</p></div><div class="stage" id="hs"><div id="hc"></div><label class="sl" for="hr">How long has it been stimulated?</label><input type="range" id="hr" min="0" max="100" value="22"><p id="ht" aria-live="polite" style="min-height:3.2em"></p>${LEG}</div></div>
- <div class="debrief"><h3>The paper</h3><p>Kuramitsu S, Ohno M, Fujita M. Antigen-experienced NK-T cells: integrating new insights and exploring therapeutic potential in cancer immunotherapy. <i>Frontiers in Immunology</i> 2026;17:1877232. <a href="https://doi.org/10.3389/fimmu.2026.1877232">Read it at the journal</a>. It is a narrative review, so it gathers other groups’ data and proposes a framework. It reports no new experiments.</p><p class="small">The article is open access under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>. Drawings here are new and simplified. Levels 2, 3 and 4 adapt Figures 1, 3 and 4. This is a teaching game, not clinical guidance.</p></div>`;
- $('#b0').onclick=()=>background((BG.find(b=>!read[b.id])||BG[0]).id);$('#st').onclick=()=>next<0?discuss():go(next);
- const r=$('#hr');const up=()=>{const t=r.value/100;
-  const act=t<.24?t/.24:Math.max(.12,1-(t-.24)*1.35),inh=1/(1+Math.exp(-(t-.55)*10));
-  $('#hc').innerHTML=cellSVG({act:act*.9,inh:t<.12?0:inh*.95,blob:t*.8,label:'A T cell with '+Math.round(act*7)+' activating and '+Math.round(inh*9)+' inhibitory receptors'});
-  $('#hs').style.background=medium(t);
-  $('#ht').textContent=t<.08?'Fresh from first contact. It relies on its T cell receptor.':t<.42?'NKG2C is up. This is the effector AENK-T state, and it kills well.':t<.68?'NKG2C is fading while NKG2A and CD161 climb.':'Inhibitory receptors dominate. This is the exhausted AENK-T state.'};
- r.oninput=up;up();focusH()}
-
-/* ---------- generic case runner ---------- */
-function cases(root,list,view,opts,done){let i=0,ok=0;
- const step=()=>{const c=list[i];root.innerHTML=`<div class="stage ${view.plain?'plain':''}"><p class="count">${view.word} ${i+1} of ${list.length}</p><div class="v"></div><div class="row o"></div><div class="f" aria-live="polite"></div></div>`;
-  view.draw($('.v',root),c,false);const o=$('.o',root);
-  (c.opts||opts).forEach((t,k)=>{const b=el(`<button type="button" class="opt">${t}</button>`);b.onclick=()=>{
-   const right=k===c.a;ok+=right;o.querySelectorAll('button').forEach((x,m)=>{x.disabled=true;if(m===c.a)x.classList.add('right');else if(m===k)x.classList.add('wrong')});
-   view.draw($('.v',root),c,true);
-   $('.f',root).innerHTML=`<div class="fb ${view.an?'wa':''}">${view.an?'<div class="ab"></div>':''}<div><strong>${right?'Correct':'Not this time'}</strong><p>${c.why}</p><button type="button" class="btn">${i+1<list.length?'Next '+view.word.toLowerCase():'See the debrief'}</button></div></div>`;if(view.an){animate($('.ab',root),view.an[i]);$('.f',root).scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})}
-   const nb=$('.f .btn',root);nb.focus({preventScroll:true});nb.onclick=()=>{if(++i<list.length){step();$('.o button',root).focus({preventScroll:true})}else{nb.remove();done(ok/list.length)}}};o.append(b)})};
- step()}
-
-/* ---------- small animations ---------- */
-const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1),S_=(t,a,b)=>{const x=seg(t,a,b);return x*x*(3-2*x)},lp=(a,b,x)=>a+(b-a)*x;
-const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-/* scene: {f(t) returns svg markup, cap:[[start,text]], d: ms, vb} */
-function animate(box,sc,cls=''){const cap=sc.cap||[];
- box.innerHTML=`<div class="anim ${cls}"><svg viewBox="${sc.vb||'0 0 360 200'}" role="img" aria-label="${cap.map(c=>c[1]).join(' ')}"></svg>${cap.length?`<div class="capr"><p class="cap" aria-hidden="true"></p><button type="button" class="link rp">Replay</button></div>`:''}</div>`;
- const svg=$('svg',box),cp=$('.cap',box);let raf=0,last=-1;
- const show=t=>{t=Math.max(t,.0001);svg.innerHTML=sc.f(t);if(cp){let k=0;cap.forEach((c,i)=>{if(t>=c[0])k=i});if(k!==last){last=k;cp.textContent=cap[k][1]}}};
- const play=()=>{cancelAnimationFrame(raf);const t0=performance.now(),D=sc.d||4500;const tick=n=>{if(!svg.isConnected)return;const t=clamp((n-t0)/D,0,1);show(t);if(t<1)raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)};
- const rp=$('.rp',box);if(rp)rp.onclick=play;
- if(calm())show(1);else{show(0);play()}}
-/* drawing parts */
-const tx=(x,y,s,o={})=>`<text x="${x}" y="${y}" text-anchor="${o.a||'middle'}" font-size="${o.s||15}" font-weight="${o.w||700}" opacity="${o.o==null?1:o.o}" ${o.c?`style="fill:${o.c}"`:''}>${s}</text>`;
-const BL='#1f4fc4',PL='#8a1f63',INK='#221a3a',GO='#0b6b58',GD='#d99a00';
-function Cl(x,y,r,o={}){const k=r/92*(r<28?1.4:1),put=(an,sh,g)=>g>.02?`<g transform="rotate(${an}) translate(0 ${-r+2}) scale(${k*1.35*g})">${sh}</g>`:'';
- const n=(arr,sh,v,m)=>arr.slice(0,m).map((an,i)=>put(an,sh,clamp(v*m-i,0,1))).join('');
- return `<g transform="translate(${x} ${y})" opacity="${o.op==null?1:o.op}">${n([0,125,235],tcrShape.replace('#221a3a" stroke-width="4.5',(o.tc||INK)+'" stroke-width="7'),1,o.t==null?3:o.t)}${n([60,95,300,180],actShape(),o.a||0,4)}${n([30,150,270,205,330],inhShape(),o.i||0,o.ni||5)}<circle r="${r}" fill="${o.f||'#fff'}" stroke="${INK}" stroke-width="2.5"/><circle r="${r*.56}" fill="${o.n||'#6656ac'}"/>${o.lock?`<g transform="scale(${r/40})" opacity="${o.lock}"><rect x="-9" y="-3" width="18" height="14" rx="2" fill="#f1d35e"/><path d="M-6 -3V-8A6 6 0 0 1 6 -8V-3" fill="none" stroke="#f1d35e" stroke-width="3.5"/></g>`:''}${o.l?tx(0,r+18,o.l,{s:14}):''}</g>`}
-function Tu(x,y,r,dead=0,l=''){return `<g transform="translate(${x} ${y})"><g opacity="${1-dead*.75}" transform="scale(${1-dead*.12})"><path d="M${-r} 0C${-r} ${-r*.8} ${-r*.5} ${-r*1.05} ${r*.1} ${-r}S${r*1.05} ${-r*.5} ${r} ${r*.1} ${r*.4} ${r*1.05} ${-r*.2} ${r*.98} ${-r} ${r*.7} ${-r} 0Z" fill="#cdb7a4" stroke="${INK}" stroke-width="2.5" ${dead>.3?'stroke-dasharray="3 9" stroke-linecap="round"':''}/><circle r="${r*.48}" fill="#7a5a48"/></g>${l?tx(0,r+19,l,{s:14}):''}</g>`}
-const dots=(t,a,b,x1,y1,x2,y2,n=6,c=INK,r=4,sp=14)=>[...Array(n)].map((_,i)=>{const s=seg(t,a+(b-a)*.5*i/n,a+(b-a)*(.5+.5*i/n));return s>0&&s<1?`<circle cx="${lp(x1,x2,s)}" cy="${lp(y1,y2,s)+((i*7)%5-2)*sp/4}" r="${r}" fill="${c}"/>`:''}).join('');
-const Ab=(x,y,rot=0,o=1,s=1)=>`<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})" opacity="${o}"><path d="M0 22V2M0 2L-12 -12M0 2L12 -12" stroke="${INK}" stroke-width="11" stroke-linecap="round" fill="none"/><path d="M0 22V2M0 2L-12 -12M0 2L12 -12" stroke="#f1c22e" stroke-width="6.5" stroke-linecap="round" fill="none"/></g>`;
-const Xx=(x,y,s,o=1)=>`<path d="M${x-s} ${y-s}L${x+s} ${y+s}M${x+s} ${y-s}L${x-s} ${y+s}" stroke="#a8263c" stroke-width="6" stroke-linecap="round" opacity="${o}"/>`;
-const bar=(x1,x2,y,c,dir,w=6)=>`<path d="M${x1} ${y}H${x2}M${x2} ${y-10}V${y+10}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
-const ink=(d,c,p,o='')=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" pathLength="1" stroke-dasharray="${p} 2" ${o}/>`;
 
 /* level 1: where the NK program was acquired */
 const life=o=>({d:4800,cap:o.cap,f:t=>{const mv=S_(t,.36,.58),x=lp(80,262,mv),y=96;
@@ -398,10 +455,6 @@ const SC6=[
  {cap:[[0,'Left: an antibody. Right: an edited T cell.'],[.25,'The antibody also covers receptors on NK cells.'],[.6,'The edit stays in the T cell, so NK cells keep theirs.']],f:t=>{const a=S_(t,.2,.5);return `<path d="M180 10V172" stroke="#cfd0e0" stroke-width="2"/>`+Cl(52,60,26,{i:1,ni:2,l:'T cell'})+Cl(130,120,26,{t:0,i:1,ni:2,l:'NK cell'})+Ab(lp(90,74,a),lp(-20,26,a),30,1,.62)+Ab(lp(96,148,a),lp(-30,84,a),30,1,.62)+Cl(228,60,26,{i:1-S_(t,.25,.55),ni:2,l:'T cell'})+Cl(308,120,26,{t:0,i:1,ni:2,l:'NK cell'})+tx(90,190,'Antibody',{c:'#7a5600'})+tx(268,190,'Edit',{c:GO})}}];
 
 /* level 7: claims */
-const man=(x,y,s,c)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="${c}"><circle cy="-15" r="7"/><path d="M-10 14V2A10 9 0 0 1 10 2V14Z"/></g>`;
-const ask=(x,y,t,a=.55)=>tx(x,y,'?',{s:46,o:S_(t,a,a+.2),c:'#a8263c'});
-const virus=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})" stroke="${GO}" stroke-width="3" fill="${GO}">${[0,45,90,135].map(a=>`<path d="M0 -13V13" transform="rotate(${a})"/>`).join('')}<circle r="8"/></g>`;
-const axis=`<path d="M46 20V158H336" fill="none" stroke="${INK}" stroke-width="2.5"/>`;
 const SC7=[
  {cap:[[0,'CMV infects a person for the first time.'],[.3,'NKG2C reaches the surface first.'],[.65,'NKG2A follows.']],f:t=>man(52,112,2.5,'#6d678a')+[0,1,2,3].map(i=>{const s=S_(t,i*.05,.25+i*.05);return virus(lp(-20,34+i*13,s),76+(i*37)%70,.6)}).join('')+Cl(224,92,46,{a:S_(t,.28,.5),i:S_(t,.62,.9)*.8})+tx(224,176,t<.28?'Blood T cell':t<.62?'NKG2C first':'then NKG2A')},
  {cap:[[0,'CAR-T cells meet antigen again and again in a dish.'],[.3,'NKG2C peaks and fades.'],[.6,'NKG2A and CD161 climb.']],f:t=>{const P=(k)=>{let d='';for(let q=0;q<=40;q++)d+=(q?'L':'M')+(46+q*5.6)+' '+(158-interp(C[k],q/40)*128);return d};const p=S_(t,.05,.95);return axis+ink(P('nkg2c'),BL,p)+ink(P('nkg2a'),PL,p)+ink(P('cd161'),'#c2478f',p)+tx(312,136,'NKG2C',{s:14,c:BL,o:S_(t,.85,.95)})+tx(312,80,'NKG2A',{s:14,c:PL,o:S_(t,.85,.95)})+tx(312,54,'CD161',{s:14,c:'#a3337a',o:S_(t,.85,.95)})+tx(190,182,'Time in the dish',{s:14,w:500})}},
@@ -423,11 +476,7 @@ const SC4={
  il2low:strip(t=>Cl(150,32,17)+[...Array(14)].map((_,i)=>`<circle cx="${14+i*21+(i>6?6:0)}" cy="${14+(i*17)%38}" r="5" fill="#d1495b" opacity="${(i===6||i===7)?0:1-S_(t,(i*5%14)*.04,.3+(i*5%14)*.04)*(i%7===2?0:1)}"/>`).join('')),
  lactate:strip(t=>`<rect width="300" height="64" rx="8" fill="${medium(S_(t,0,.9))}"/>`+Cl(150,32,17)+[...Array(9)].map((_,i)=>{const s=S_(t,i*.05,.3+i*.05);return i===4?'':`<circle cx="${20+i*32}" cy="${lp(70,14+(i*19)%36,s)}" r="5" fill="${INK}" opacity="${s*.7}"/>`}).join(''))};
 
-/* ---------- background chapters ---------- */
-const D=(d,t)=>`<a href="https://doi.org/${d}">${t}</a>`;
-const lvl=(n)=>n==null?'<td>varies</td>':`<td><span class="dots" role="img" aria-label="${['none','low','medium','high'][n]}">${[1,2,3].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}</span> ${['None','Low','Medium','High'][n]}</td>`;
-const toggles=(box,names,on,cb)=>{box.innerHTML='';names.forEach((n,i)=>{const b=el(`<button type="button" class="opt tg" aria-pressed="${!!on[i]}">${n}</button>`);b.onclick=()=>{on[i]=!on[i];b.setAttribute('aria-pressed',on[i]);cb()};box.append(b)});cb()};
-const picks=(box,names,cb,start=0)=>{names.forEach((n,i)=>{const b=el(`<button type="button" class="opt" aria-pressed="${i===start}">${n}</button>`);b.onclick=()=>{box.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));cb(i)};box.append(b)});cb(start)};
+
 const BG=[
 {id:'tcell',t:'How a CD8 T cell gets going',lead:`<p>A CD8 T cell is built to find one target. Its T cell receptor (TCR) recognizes a short peptide held in an MHC class I molecule. Each new T cell has its own TCR, so nearly every naive cell is different. When one of them finds its target it divides, and all its daughters carry the same TCR. That family is a <b>clone</b>.</p><p>Finding the antigen is not enough. Turn the three signals on and off to see what each one adds.</p>`,
  play(r){r.innerHTML=`<div class="stage"><div class="duo2"><div id="bc"></div><div><div class="stack" id="bt"></div><p class="fb" id="bo" aria-live="polite" style="margin-top:14px"></p></div></div></div>`;const on=[1,0,0];
@@ -477,14 +526,7 @@ const BG=[
  why:'The paper argues that NKG2A blockade works early and fails late. These trials differ in timing, but they also differ in tumor type, partner drug and endpoint.',
  q:['A phase 2 trial of 46 patients reports a better pathological response. What is the most careful conclusion?',['The drug extends survival','The signal is worth testing in a larger trial','The drug does not work'],1,'Pathological response is an early surrogate, and the trial is small. INTERLINK-1 shows that a promising early signal can fade in phase 3.'],
  src:`${D('10.1158/2159-8290.CD-23-0436','Cascone 2023')}, ${D('10.1200/JCO.22.00227','Herbst 2022')}, ${D('10.1136/jitc-2023-007340','Patel 2024')}, ${D('10.1158/1078-0432.CCR-25-0073','Fayette 2025')} for INTERLINK-1, and ${D('10.1016/j.cell.2018.10.014','André 2018')} on how monalizumab works`}];
-let read={};try{read=JSON.parse(localStorage.getItem(KEY+'-bg'))||{}}catch(e){}
-function background(id,from){const i=Math.max(0,BG.findIndex(b=>b.id===id)),B=BG[i];drawWells(-1);
- main.innerHTML=`<div class="book"><nav aria-label="Background chapters"><h3>Background</h3><ol>${BG.map((b,k)=>`<li><button type="button" class="chap" data-k="${k}" ${k===i?'aria-current="page"':''}>${b.t}${read[b.id]?'<span class="vh"> (done)</span><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M2 7l4 5 8-10" fill="none" stroke="#0b6b58" stroke-width="3"/></svg>':''}</button></li>`).join('')}</ol></nav><article>${from!=null?`<button type="button" class="link" id="bk">Back to level ${from+1}: ${LEVELS[from].title}</button>`:''}<h2>${B.t}</h2>${B.lead}<div id="bp"></div><div class="prose">${B.more}</div><div class="why"><h3>Why it matters for this paper</h3><p>${B.why}</p></div><div id="bq"><h3>Check yourself</h3><p style="margin:6px 0 12px">${B.q[0]}</p><div class="stack o"></div><div class="f" aria-live="polite"></div></div><p class="small">Sources: ${B.src}.</p><div class="row"><button type="button" class="btn" id="bn">${from!=null?'Back to level '+(from+1):i<BG.length-1?'Next: '+BG[i+1].t:'Start level 1'}</button></div></article></div>`;
- B.play($('#bp'));main.querySelectorAll('.chap').forEach(b=>b.onclick=()=>background(BG[b.dataset.k].id,from));
- B.q[1].forEach((t,k)=>{const b=el(`<button type="button" class="opt">${t}</button>`);b.onclick=()=>{$('#bq .o').querySelectorAll('button').forEach((x,m)=>{x.disabled=true;if(m===B.q[2])x.classList.add('right');else if(m===k)x.classList.add('wrong')});$('#bq .f').innerHTML=`<div class="fb out"><strong>${k===B.q[2]?'Correct':'Not this time'}</strong><p>${B.q[3]}</p></div>`;read[B.id]=1;try{localStorage.setItem(KEY+'-bg',JSON.stringify(read))}catch(e){}};$('#bq .o').append(b)});
- if(from!=null)$('#bk').onclick=()=>go(from);
- $('#bn').onclick=()=>{read[B.id]=1;try{localStorage.setItem(KEY+'-bg',JSON.stringify(read))}catch(e){}from!=null?go(from):i<BG.length-1?background(BG[i+1].id):go(0)};
- focusH()}
+
 /* short background shown inside each level */
 const PRE=[
  [['tcell','genes'],`<p>An ordinary T cell population is a crowd of clones, each with its own TCR. iNKT and MAIT cells are different. They share nearly the same α chain because they look for fixed molecules: lipids on CD1d for iNKT cells, and vitamin B-related metabolites on MR1 for MAIT cells. That makes the TCR a clue to where a cell came from.</p><p>A trajectory gives the other clue. It asks whether the NK program was there when the cell left the thymus or arrived after antigen.</p>`],
@@ -494,7 +536,6 @@ const PRE=[
  [['nk','genes'],`<p>The contact zone between a T cell and its target is called the immune synapse. Activating receptors there recruit kinases through adaptors such as DAP12. Inhibitory receptors recruit phosphatases through an ITIM. The cell kills when the go signals win.</p><p>Tumors can cheat on both sides. They can shed stress ligands such as MICA, or make more of the ligands that inhibit.</p>`],
  [['trials','tex'],`<p>A checkpoint antibody can only release a brake that is engaged, on a cell that can still respond. So ask two questions of every case. Is the ligand there? Is the cell still flexible, or is exhaustion already fixed in its chromatin?</p>`],
  [['methods','trials'],`<p>A review’s sentences can sound equally certain while their support differs. A useful order runs from direct observation in people, to experiments in animals or engineered cells, to a prediction from a model. A mouse experiment can show cause better than a patient sample can. It just can’t show that the same thing happens in patients.</p>`]];
-const preHTML=i=>`<section class="pre"><h3>Before you play</h3>${PRE[i][1]}<p class="row">Read more: ${PRE[i][0].map(id=>`<button type="button" class="link" data-bg="${id}">${BG.find(b=>b.id===id).t}</button>`).join('')}</p></section>`;
 
 /* ---------- 1. identity ---------- */
 const ID=['NK cell','Thymus-made innate-like T cell','AENK-T cell'];
@@ -646,7 +687,7 @@ LEVELS.push({title:'How strong is that claim?',
  play(root,done){cases(root,CL.map(([c,a,why])=>({c,a,why})),{word:'Claim',an:SC7,draw:(n,c)=>{n.innerHTML=`<div class="case" style="margin-top:12px"><p class="lede">${c.c}</p></div>`}},BIN,s=>done(s*100))},
  debrief:`<ul><li>The order of receptors has some human support. The full set of curves rests mainly on one CAR-T cell system.</li><li>The effector and exhausted labels are this review’s own working definitions.</li><li>The most clinically useful statements are predictions. The authors say so, and they describe how each could be proved wrong.</li></ul>`});
 
-/* ---------- discussion ---------- */
+
 const DQ=[
  ['Is COAST really an early-stage trial?','The review groups NeoCOAST and COAST as early-stage trials and contrasts them with advanced disease. COAST enrolled unresectable stage III lung cancer after chemoradiotherapy. Does the “earlier is better” argument survive if only NeoCOAST counts as early?'],
  ['Could tumor type explain the trial difference better than timing?','The advanced trial mostly enrolled microsatellite-stable colorectal and endometrial, ovarian and cervical cancers. NeoCOAST and COAST were lung only. The advanced trial had one lung cohort of 20 patients, with a 10% response rate. The review does list stage, tumor burden and PD-L1 as confounders.'],
@@ -655,13 +696,8 @@ const DQ=[
  ['How much rests on one group’s CAR-T model?','Figure 3 is based on reference 30. The double-knockout data come from reference 49. The review’s first author is a co-author on both. Which independent data would you want before using the curves to time a treatment?'],
  ['Is the exhausted AENK-T state a finding or a definition?','The authors define the state by high inhibitory NK receptors. Saying that exhausted AENK-T cells express inhibitory receptors is then true by construction. What independent feature could test whether the state is real?'],
  ['What result would change your mind?','PACIFIC-9 is a phase 3 trial of durvalumab with monalizumab or oleclumab in unresectable stage III lung cancer. In October 2026 its readout was moved to the first half of 2027. What should this framework predict for it, and what would a negative result mean?']];
-function discuss(){drawWells(-1);const n=Object.keys(best).length,av=n?Math.round(Object.values(best).reduce((a,b)=>a+b)/7):0;
- main.innerHTML=`<div class="intro"><h2>Bring it to journal club</h2><p>${n===7?`You finished all seven levels with ${av}% overall.`:`You have played ${n} of seven levels.`} These questions came out of reading the paper closely. Open one for the points to raise.</p></div><div class="stack">${DQ.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div><div class="row" style="margin-top:20px"><button type="button" class="btn" id="cp">Copy the questions</button><span id="cm" aria-live="polite"></span></div>
- <section class="debrief"><h3>Five things to remember</h3><ul><li>AENK-T cells are ordinary CD8 T cells that gained NK receptors through long antigen exposure.</li><li>They branch from the exhaustion pathway at the intermediate stage.</li><li>Activating receptors come first, and inhibitory ones follow. NKG2C and NKG2A share the ligand HLA-E.</li><li>STAT5, Zeb2 and loss of BCL11B support the effector state. TOX with LAG-3, and SOX4 with ID3, push toward exhaustion.</li><li>Blocking NKG2A may work only in a window, which is a prediction that still needs a prospective test.</li></ul><h3>Sources beyond the review</h3><p class="small">Trial and study details were checked against PubMed abstracts: <a href="https://doi.org/10.1136/jitc-2023-007340">Patel 2024</a>, <a href="https://doi.org/10.1200/JCO.22.00227">Herbst 2022</a>, <a href="https://doi.org/10.1158/2159-8290.CD-23-0436">Cascone 2023</a>, <a href="https://doi.org/10.1016/j.cell.2021.11.016">Good 2021</a>, <a href="https://doi.org/10.1016/j.xcrm.2025.102301">Aznar 2025</a>, <a href="https://doi.org/10.1038/s41590-022-01337-5">Daniel 2022</a> and <a href="https://doi.org/10.1126/sciimmunol.adi3487">Morgan 2024</a>. INTERLINK-1 is <a href="https://doi.org/10.1158/1078-0432.CCR-25-0073">Fayette 2025</a>. Each background chapter lists its own sources. The PACIFIC-9 timing is from <a href="https://www.sec.gov/Archives/edgar/data/0001598599/000162828026067408/exhibit991_261027.htm">Innate Pharma’s notice of 27 October 2026</a>.</p></section>`;
- $('#cp').onclick=async()=>{const t=DQ.map(([q,a],i)=>`${i+1}. ${q}\n${a}`).join('\n\n');try{await navigator.clipboard.writeText(t);$('#cm').textContent='Copied'}catch(e){$('#cm').textContent='Copying is blocked here. Open the questions and select the text.'}};focusH()}
-$('#disc').onclick=discuss;$('#bgl').onclick=()=>background(BG[0].id);
-home();
 
+boot();
 </script>
 </body>
 </html>
