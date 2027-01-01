@@ -253,7 +253,7 @@ const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1),S_=(t,a,b)=>{const x=seg(t,a,b);return
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* scene: {f(t) returns svg markup, cap:[[start,text]], d: ms, vb} */
 function animate(box,sc,cls=''){const cap=sc.cap||[];
- box.innerHTML=`<div class="anim ${cls}"><svg viewBox="${sc.vb||'0 0 360 200'}" role="img" aria-label="${cap.map(c=>c[1]).join(' ')}"></svg>${cap.length?`<div class="capr"><p class="cap" aria-hidden="true"></p><button type="button" class="link rp">Replay</button></div>`:''}</div>`;
+ box.innerHTML=`<div class="anim ${cls}"><svg viewBox="${sc.vb||'0 0 360 200'}" role="img" aria-label="${cap.map(c=>c[1]).join(' ')}"></svg>${cap.length?`<div class="capr"><p class="cap" aria-hidden="true"></p><button type="button" class="link rp">${calm()?'Play':'Replay'}</button></div>`:''}</div>`;
  const svg=$('svg',box),cp=$('.cap',box);let raf=0,last=-1;
  const show=t=>{t=Math.max(t,.0001);svg.innerHTML=sc.f(t);if(cp){let k=0;cap.forEach((c,i)=>{if(t>=c[0])k=i});if(k!==last){last=k;cp.textContent=cap[k][1]}}};
  const play=()=>{cancelAnimationFrame(raf);const t0=performance.now(),D=sc.d||4500;const tick=n=>{if(!svg.isConnected)return;const t=clamp((n-t0)/D,0,1);show(t);if(t<1)raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)};
@@ -477,16 +477,48 @@ const SC4={
  lactate:strip(t=>`<rect width="300" height="64" rx="8" fill="${medium(S_(t,0,.9))}"/>`+Cl(150,32,17)+[...Array(9)].map((_,i)=>{const s=S_(t,i*.05,.3+i*.05);return i===4?'':`<circle cx="${20+i*32}" cy="${lp(70,14+(i*19)%36,s)}" r="5" fill="${INK}" opacity="${s*.7}"/>`}).join(''))};
 
 
+
+/* ---- chapter 1 scenes: recognition, anergy, killing ---- */
+const mhcP=p=>`<path d="M0 9V-5M-6 -5H6" stroke="#8a1f63" stroke-width="4.5" stroke-linecap="round" fill="none"/><circle cy="-11" r="4.5" fill="${p}"/>`;
+const APCell=(cx,cy,r,hit,lab)=>`<g transform="translate(${cx} ${cy})">${[0,1,2,3,4].map(i=>`<g transform="rotate(${128+i*26}) translate(0 ${-r})">${mhcP(i===2&&hit?'#0b6b58':'#b9bbd0')}</g>`).join('')}<circle r="${r}" fill="#efe6dc" stroke="${INK}" stroke-width="2.5"/><ellipse rx="${r*.5}" ry="${r*.4}" fill="#b9a68f"/>${lab?tx(0,-r-16,lab,{s:13}):''}</g>`;
+const CAP1={0:[[0,'The receptor checks every cell it meets.'],[.2,'This one is showing peptides, but none of them fit.'],[.38,'No match here either.'],[.6,'Nothing fits, so it moves on and keeps circulating.']],
+ 1:[[0,'The receptor checks every cell it meets.'],[.2,'No match.'],[.42,'This one holds the peptide it was built for.'],[.52,'The receptor docks and signals.'],[.68,'But no second signal arrives.'],[.84,'The cell goes quiet instead. This is anergy.']],
+ 3:[[0,'The receptor checks every cell it meets.'],[.2,'No match.'],[.42,'This one holds the peptide it was built for.'],[.52,'The receptor docks and signals.'],[.62,'CD28 finds B7, so the second signal arrives.'],[.8,'The cell blasts and divides.']],
+ 4:[[0,'The receptor checks every cell it meets.'],[.2,'No match.'],[.42,'This one holds the peptide it was built for.'],[.52,'The receptor docks and signals.'],[.62,'CD28 finds B7, so the second signal arrives.'],[.72,'Cytokines arrive as the third signal.'],[.84,'The clone expands and loads its granules.']]};
+function sigScene(k){const X=[64,152,244],HIT=k>0;
+ return {vb:'0 0 360 220',d:7000,cap:CAP1[k],f:t=>{
+  const x=t<.10?lp(-24,X[0],t/.10):t<.19?X[0]:t<.28?lp(X[0],X[1],(t-.19)/.09):t<.36?X[1]:HIT?lp(X[1],X[2],seg(t,.36,.46)):lp(X[1],336,seg(t,.36,.92));
+  const dock=HIT?S_(t,.46,.56):0,sig2=k>=3?S_(t,.60,.70):0,sig3=k>=4?S_(t,.70,.80):0;
+  const quiet=k===1?S_(t,.74,.94):0,blast=k>=3?S_(t,.70,.86):0,div=k>=3?S_(t,.86,1):0,n=k>=4?3:2;
+  const r=22+blast*11-quiet*5,cy=156;
+  const apcs=X.map((ax,i)=>APCell(ax,60,28,HIT&&i===2,i===2?(HIT?'its peptide':''):'')).join('');
+  const link=dock>.02?`<path d="M${X[2]} 104V${cy-r-3}" stroke="#0b6b58" stroke-width="5" stroke-linecap="round" opacity="${dock}"/>`:'';
+  const b2=sig2>.02?`<path d="M${X[2]+28} 100V${cy-r+4}" stroke="${BL}" stroke-width="5" stroke-linecap="round" opacity="${(sig2*(1-div)).toFixed(2)}"/>`+tx(X[2]+36,96,'CD28',{s:13,c:BL,a:'start',o:sig2*(1-div)}):'';
+  const cyto=sig3>.02?[0,1,2,3,4].map(i=>`<circle cx="${lp(-12,X[2]-32-(i%3)*13,S_(t,.68+i*.02,.82+i*.02)).toFixed(1)}" cy="${128+((i*37)%44)}" r="5" fill="${GD}" opacity="${sig3}"/>`).join(''):'';
+  const cells=div>.02?[...Array(n)].map((_,i)=>Cl(x+(i-(n-1)/2)*div*54,cy,r*(1-div*.24),{t:3,f:'#fff'})).join(''):Cl(x,cy,r,{t:3,f:quiet?mix('#ffffff','#d9d7e2',quiet):'#fff',n:quiet?'#9a95ac':'#6656ac'});
+  const gran=k>=4&&blast>.3?[0,1,2,3].map(i=>`<circle cx="${x-9+(i%2)*16}" cy="${cy-7+(i>1?13:0)}" r="3.4" fill="#d1495b" opacity="${S_(t,.78,.9)*(1-div)}"/>`).join(''):'';
+  return apcs+link+b2+cyto+cells+gran+(quiet>.5?tx(x,206,'anergic',{s:14,o:quiet}):'')+(div>.5?tx(x,206,'one clone',{s:14,o:div}):'')}}}
+const killScene={vb:'0 0 360 200',d:7400,cap:[[0,'An activated T cell finds a cell carrying its peptide.'],[.2,'They lock together and the contact tightens.'],[.4,'The granules gather at the contact face.'],[.58,'Perforin opens the way in, and granzymes follow.'],[.78,'The target dies, and the T cell moves on to the next one.']],
+ f:t=>{const app=S_(t,.02,.2),x=lp(44,124,app),pol=S_(t,.4,.56),rel=S_(t,.58,.76),dead=S_(t,.72,.94),go=S_(t,.9,1),TX=240,r=34;
+  const link=app>.08&&go<.4?`<path d="M${(x+r).toFixed(1)} 100H${TX-46}" stroke="#0b6b58" stroke-width="5" stroke-linecap="round" opacity="${(app*(1-go*2.2)).toFixed(2)}"/>`:'';
+  const g=[...Array(5)].map((_,i)=>{const sx=x-12+((i*37)%24),sy=86+((i*53)%28),px=x+r-14,py=92+(i%3)*8;
+   const cx=lp(sx,px,pol),cy=lp(sy,py,pol),fx=lp(cx,TX-30,rel),fy=lp(cy,94+(i%3)*7,rel);
+   return `<circle cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" r="4.6" fill="#d1495b" opacity="${(1-dead*.9).toFixed(2)}"/>`}).join('');
+  const blebs=dead>.25?[0,1,2].map(i=>`<circle cx="${TX+20+i*14+dead*(7+i*5)}" cy="${(70+i*28-dead*(5-i*7)).toFixed(1)}" r="${5+i}" fill="#cdb7a4" stroke="${INK}" stroke-width="1.5" opacity="${(dead*.9).toFixed(2)}"/>`).join(''):'';
+  return Tu(TX,100,46,dead,dead>.5?'dying target':'target cell')+blebs+link+Cl(x-go*52,100,r,{t:3,a:.35})+g}};
+
 const BG=[
-{id:'tcell',t:'How a CD8 T cell gets going',lead:`<p>A CD8 T cell is built to find one target. Its T cell receptor (TCR) recognizes a short peptide held in an MHC class I molecule. Each new T cell has its own TCR, so nearly every naive cell is different. When one of them finds its target it divides, and all its daughters carry the same TCR. That family is a <b>clone</b>.</p><p>Finding the antigen is not enough. Turn the three signals on and off to see what each one adds.</p>`,
- play(r){r.innerHTML=`<div class="stage"><div class="duo2"><div id="bc"></div><div><div class="stack" id="bt"></div><p class="fb" id="bo" aria-live="polite" style="margin-top:14px"></p></div></div></div>`;const on=[1,0,0];
-  toggles($('#bt',r),['Signal 1: antigen on MHC class I','Signal 2: CD28 costimulation','Signal 3: cytokines such as IL-2 and IL-12'],on,()=>{const [a,b,c]=on;const k=a?(b?(c?4:3):1):0;
-   $('#bc',r).innerHTML=cellSVG({act:0,inh:0,tcr:a?5:3,r:[64,60,0,86,104][k],size:300,blob:k===1?1:0,label:'CD8 T cell'});
-   $('#bo',r).textContent=[ 'The cell stays naive and keeps circulating. Without antigen, the other signals have nothing specific to act on.','Antigen alone is a warning sign. The cell tends to become unresponsive, a state called anergy.','','The cell activates and divides. Without cytokine support, the response is usually weaker and shorter.','Full activation. The clone expands and makes granzymes, perforin and IFN-γ.'][k]})},
- more:`<h3>What happens next</h3><ul><li>If the antigen is cleared, most effector cells die. A few memory precursors survive and can respond quickly next time.</li><li>If the antigen stays, the cells take the exhaustion route instead. That is where this paper begins.</li><li>CD8 T cells kill by releasing perforin, which opens the way into the target, and granzymes, which trigger its death.</li></ul>`,
- why:'Under long stimulation, T cells lose CD28. The paper describes NK receptors rising to make up for that missing second signal.',
+{id:'tcell',t:'How a CD8 T cell gets going',lead:`<p>A CD8 T cell is built to find one target. Its T cell receptor (TCR) recognizes a short peptide held in an MHC class I molecule. Each new T cell has its own TCR, so nearly every naive cell is different. When one of them finds its target it divides, and all its daughters carry the same TCR. That family is a <b>clone</b>.</p><p>Finding the antigen is not enough. Turn the three signals on and off, and the scene below replays with that combination.</p>`,
+ play(r){r.innerHTML=`<div class="stage"><div class="stack" id="bt"></div><div id="bc" style="margin-top:16px"></div><p class="fb" id="bo" aria-live="polite" style="margin-top:14px"></p></div>
+  <div class="stage plain" style="margin-top:20px"><h3>And when it kills</h3><p style="margin:6px 0 14px">An armed effector cell carries its granules ready. Perforin opens a way into the target and granzymes set off its death program. The whole contact is called an immune synapse.</p><div id="bk"></div></div>`;const on=[1,0,0];
+  toggles($('#bt',r),['Signal 1: antigen on MHC class I','Signal 2: CD28 costimulation','Signal 3: cytokines such as IL-2 and IL-12'],on,()=>{const [a,b,c]=on,k=a?(b?(c?4:3):1):0;
+   animate($('#bc',r),sigScene(k));
+   $('#bo',r).textContent=['The cell stays naive and keeps circulating. Without antigen, the other signals have nothing specific to act on.','Antigen alone is a warning sign. The cell tends to become unresponsive, a state called anergy.','','The cell activates and divides. Without cytokine support, the response is usually weaker and shorter.','Full activation. The clone expands and makes granzymes, perforin and IFN-γ.'][k]});
+  animate($('#bk',r),killScene)},
+ more:`<h3>What happens next</h3><ul><li>If the antigen is cleared, most effector cells die. A few memory precursors survive and can respond quickly next time.</li><li>If the antigen stays, the cells take the exhaustion route instead. That is where this paper begins.</li><li>Killing is serial. One T cell detaches, reloads its granules and goes on to the next target.</li></ul>`,
+ why:'Under long stimulation, T cells lose CD28. The paper describes NK receptors rising to make up for that missing second signal, and the exhausted cells at the end of the road no longer release their granules well.',
  q:['A tumor cell shows the right peptide on MHC class I but offers no costimulation to a naive T cell. What is the likely result?',['A strong effector response','An unresponsive T cell','Immediate exhaustion'],1,'Antigen without costimulation favors anergy. Exhaustion is different. It needs a cell that was first activated and then stimulated for a long time.'],
- src:`${D('10.1038/nri3405','Chen and Flies 2013')} on costimulation, and ${D('10.1038/s41590-022-01219-w','Zehn 2022')} on stem-like precursors`},
+ src:`${D('10.1038/nri3405','Chen and Flies 2013')} on costimulation, ${D('10.1038/nri2803','de Saint Basile 2010')} on granule release, and ${D('10.1038/s41590-022-01219-w','Zehn 2022')} on stem-like precursors`},
 {id:'nk',t:'How an NK cell decides',lead:`<p>A natural killer (NK) cell has no TCR and no single target. It adds up signals from many receptors. Some say go, and others say stop.</p><p>The strongest stop signal is MHC class I, which healthy cells show all the time. A cell that loses it looks suspicious. This is called <b>missing-self</b> recognition. Change the target cell below and compare how an NK cell and an ordinary CD8 T cell respond.</p>`,
  play(r){r.innerHTML=`<div class="stage"><div class="row" id="bt"></div><div id="bv"></div><div class="two"><div class="fb"><strong>NK cell</strong><p id="n1" aria-live="polite"></p></div><div class="fb"><strong>Ordinary CD8 T cell</strong><p id="n2" aria-live="polite"></p></div></div></div>`;const on=[1,0];
   toggles($('#bt',r),['MHC class I with tumor peptide','Stress ligands such as MICA'],on,()=>{const [m,s]=on;
