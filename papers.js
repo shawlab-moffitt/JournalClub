@@ -19,5 +19,15 @@ window.PAPERS = [
     doi: "10.1016/j.ccell.2026.09.016",
     minutes: 40,
     file: "papers/serotonin-tams.html"
+  },
+  {
+    well: "A3",
+    short: "Accelerated aging",
+    title: "Accelerated aging: clocks, senescent cells and cancer survivors",
+    about: "Build an aging clock, find out when to trust it, and keep a tissue alive while its cells grow old. Includes the retracted tumor-age claim every cancer lab should know about.",
+    cite: "Topic game built from about 30 papers. Start with Oh HS, Rutledge J, Nachun D, et al. Nature 2023;624:164-172.",
+    doi: "10.1038/s41586-023-06802-1",
+    minutes: 40,
+    file: "papers/accelerated-aging.html"
   }
 ];
